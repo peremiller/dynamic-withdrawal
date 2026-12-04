@@ -248,6 +248,7 @@
 
     <button class="run" id="runBtn">Run Simulation</button>
     <button class="suggest" id="suggestBtn">✨ Suggest best plans for me</button>
+    <p class="note" id="suggestStatus" role="status" aria-live="polite"></p>
   </aside>
 
   <main class="results" id="results" tabindex="-1">
@@ -602,10 +603,16 @@ function buildCandidates(){
 
 function suggest(){
   const btn = $('suggestBtn');
+  if (btn.disabled) return;
+  const status = $('suggestStatus');
+  const panel = $('suggestPanel');
+  panel.classList.remove('show');
+  status.textContent = 'Analyzing plans…';
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span>Analyzing…';
   // let the UI paint the spinner before the heavy loop
   setTimeout(()=>{
+    try {
     const candidates = buildCandidates().map(strategy=>{
       const m = evalStrategy(paramsFor(strategy, 600));
       return {strategy, ...m};
@@ -620,11 +627,18 @@ function suggest(){
       if (seen.has(k)){ seen.get(k).goals.push(g); }
       else { const entry = {...winner, goals:[g]}; seen.set(k, entry); chosen.push(entry); }
     }
+    if (!chosen.length) throw new Error('No suggestion candidates');
     renderPlans(chosen);
-    btn.disabled = false;
-    btn.innerHTML = '✨ Suggest best plans for me';
-    $('suggestPanel').classList.add('show');
-    $('suggestPanel').scrollIntoView({behavior:'smooth', block:'start'});
+    panel.classList.add('show');
+    panel.scrollIntoView({behavior:'smooth', block:'start'});
+    status.textContent = 'Suggested plans ready.';
+    } catch (error) {
+      panel.classList.remove('show');
+      status.textContent = 'Unable to suggest plans. Please try again. Existing simulation results are unchanged.';
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '✨ Suggest best plans for me';
+    }
   }, 30);
 }
 

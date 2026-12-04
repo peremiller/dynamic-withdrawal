@@ -119,3 +119,19 @@ test('resize keeps the last simulated horizon even when slider inputs are stale'
   events.resize();
   assert.equal(drawings.at(-1), 42, 'resizing after rerun must use the newly simulated horizon');
 });
+
+test('suggestion failures reset the button, announce recovery, hide stale plans and allow retry', () => {
+  const match = html.match(/function suggest\(\)\{[\s\S]*?(?=\nfunction renderPlans\()/);
+  assert.ok(match);
+  const button = {disabled:false, innerHTML:'Suggest'};
+  const status = {textContent:''};
+  let visible = true, queued, fail = true, rendered = 0;
+  const panel = {classList:{remove:()=>{visible=false;}, add:()=>{visible=true;}},scrollIntoView:()=>{}};
+  const suggest = new Function('$','setTimeout','buildCandidates','evalStrategy','paramsFor','GOALS','renderPlans',match[0]+'\nreturn suggest;')(
+    id=>({suggestBtn:button,suggestStatus:status,suggestPanel:panel})[id],
+    fn=>{queued=fn;},()=>{if(fail)throw new Error('synthetic failure');return [{wr:1,ess:1,cut:1,floor:1,ceil:1}];},
+    ()=>({}),()=>({}),[{pick:xs=>xs[0]}],()=>{rendered++;});
+  suggest(); assert.equal(button.disabled,true); assert.equal(visible,false); assert.match(status.textContent,/Analyzing/);
+  queued(); assert.equal(button.disabled,false); assert.equal(visible,false); assert.match(status.textContent,/Please try again/); assert.equal(rendered,0);
+  fail=false; suggest(); queued(); assert.equal(button.disabled,false); assert.equal(visible,true); assert.match(status.textContent,/ready/); assert.equal(rendered,1);
+});
